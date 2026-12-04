@@ -1,0 +1,169 @@
+/*
+ * Lokma design tokens. It speaks the "güzel bir isim" language (paper slips, Georgia for names and fortunes,
+ * a monospace for numbers, the dotted texture, flat outlined illustrations) with its own palette:
+ * pekmez brown, lokma gold, pistachio and paper.
+ */
+:root {
+  /* Brand */
+  --brand: #4a1f17; /* pekmez */
+  --brand-2: #5d2a20;
+  --brand-ink: #f6ead3;
+  --fortune: #b3262e; /* slip text */
+  --gold: #e6a63c; /* lokma */
+  --gold-d: #c07f22;
+  --gold-l: #f7d58e;
+  --outline: #6b3d12;
+  --pist: #4e7d4a; /* people's own lists */
+  --pist-2: #3f6a3c;
+
+  /* Distinctions (the map uses the same values from useAtlas) */
+  --d3: #d9a21b;
+  --d2: #e2702a;
+  --d1: #b3262e;
+  --dbib: #c14f7e;
+  --dsel: #8e7f73;
+
+  /* Paper (light) */
+  --bg: #fffdf4;
+  --bg-2: #f7f1e3;
+  --bg-3: #efe6d2;
+  --ink: #2a1712;
+  --ink-2: #6b5246;
+  --ink-3: #9c8576;
+  --line: rgba(122, 30, 36, 0.1);
+  --line-2: rgba(122, 30, 36, 0.18);
+  --glass: rgba(255, 253, 244, 0.9);
+  --shadow: 0 24px 60px -12px rgba(74, 30, 18, 0.28), 0 2px 6px rgba(74, 30, 18, 0.08);
+  --shadow-sm: 0 6px 16px -6px rgba(74, 30, 18, 0.25);
+  --on-accent: #2a1712;
+  --link: #1f5f8b;
+
+  --radius: 16px;
+  --serif: Georgia, 'Gelasio', 'Times New Roman', serif;
+  --sans: 'Instrument Sans', system-ui, sans-serif;
+  --mono: Consolas, 'Inconsolata', ui-monospace, monospace;
+  color-scheme: light;
+}
+
+/* Night: the same family after dark. */
+html[data-theme='dark'] {
+  --bg: #1f1112;
+  --bg-2: #170c0d;
+  --bg-3: #2d1a1b;
+  --ink: #f3eadb;
+  --ink-2: #c4b19c;
+  --ink-3: #8c7868;
+  --line: rgba(243, 234, 219, 0.09);
+  --line-2: rgba(243, 234, 219, 0.17);
+  --glass: rgba(31, 17, 18, 0.9);
+  --shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+  --fortune: #e6626a;
+  --pist: #86b67f;
+  --pist-2: #9cc795;
+  --d1: #e0484f;
+  --dbib: #e07aa5;
+  --dsel: #a6978a;
+  --link: #8cc4ec;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body, #__nuxt {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold-d); outline-offset: 2px; }
+::selection { background: var(--gold-l); color: var(--ink); }
+
+/* The dotted texture from the brand: faint dots on deep red. */
+.dotted {
+  background-color: var(--brand);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1.6px, transparent 1.8px);
+  background-size: 22px 22px;
+}
+
+/* A paper fortune slip: notched ends, Georgia italic in fortune red. */
+.slip {
+  position: relative;
+  background: #fffdf4;
+  color: #b3262e;
+  font-family: var(--serif);
+  font-style: italic;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%, 7px 50%);
+  box-shadow: 0 0 0 1px #d8cfae inset;
+}
+
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* MapLibre pieces */
+.maplibregl-ctrl-attrib.maplibregl-compact { background: var(--glass) !important; color: var(--ink-2); }
+.maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
+html[data-theme='dark'] .maplibregl-ctrl-attrib-button { filter: invert(0.85); }
+
+.atlas-tip .maplibregl-popup-content {
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 13px/1.25 var(--sans);
+  padding: 6px 12px 6px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  animation: tip-in 0.22s cubic-bezier(0.2, 0.9, 0.2, 1.2);
+}
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px) scale(0.96); } }
+.atlas-tip .maplibregl-popup-tip { display: none; }
+.atlas-tip .tip { display: flex; align-items: center; gap: 10px; }
+.atlas-tip .tip:not(:has(img)) { padding-left: 6px; }
+.atlas-tip img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.atlas-tip strong { display: block; font-family: var(--serif); font-size: 15px; font-weight: 700; }
+.atlas-tip span { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.atlas-tip .d3 { color: var(--d3); }
+.atlas-tip .d2 { color: var(--d2); }
+.atlas-tip .d1 { color: var(--d1); }
+.atlas-tip .dbib { color: var(--dbib); }
+.atlas-tip .place { color: var(--pist); }
+
+.you-are-here {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #3b8ede;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 0 rgba(59, 142, 222, 0.6);
+  animation: you-pulse 2s ease-out infinite;
+}
+@keyframes you-pulse { to { box-shadow: 0 0 0 18px rgba(59, 142, 222, 0); } }
+
+/* The pin of a place being added: a pistachio drop that can be dragged. */
+.draft-pin {
+  width: 34px;
+  height: 44px;
+  cursor: grab;
+  background: radial-gradient(circle at 50% 38%, #fffdf4 0 5px, transparent 5.5px), #4e7d4a;
+  clip-path: path('M17 0C7.6 0 0 7.4 0 16.6 0 29 17 44 17 44S34 29 34 16.6C34 7.4 26.4 0 17 0Z');
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+  animation: drop-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.draft-pin:active { cursor: grabbing; }
+@keyframes drop-in { from { transform: translateY(-24px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

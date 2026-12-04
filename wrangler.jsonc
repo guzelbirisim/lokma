@@ -1,0 +1,16 @@
+// Cloudflare Workers deploy for Lokma, served at lokma.guzelbirisim.com.
+// Build with `pnpm build:cloudflare`, then `pnpm exec wrangler deploy`. GitHub Actions does both on every push to main.
+{
+  "name": "lokma",
+  "main": "./.output/server/index.mjs",
+  "assets": { "directory": "./.output/public", "binding": "ASSETS" },
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "lokma.guzelbirisim.com", "custom_domain": true }],
+  // The lists. Deploys never touch what is stored here.
+  "kv_namespaces": [{ "binding": "PLACES", "id": "893686fd32894b92bd329f32cf743a6b" }],
+  "observability": { "enabled": true },
+  // Google refuses requests from Cloudflare, so Google Maps lists are read by the GitHub sync job.
+  "vars": { "NUXT_GOOGLE_SYNC": "remote" }
+  // The admin key is a secret, set once with: pnpm exec wrangler secret put NUXT_ADMIN_KEY
+}

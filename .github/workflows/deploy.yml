@@ -1,0 +1,77 @@
+# Builds Lokma and deploys it to Cloudflare (lokma.guzelbirisim.com).
+#   on every push to main;
+#   once a day, after downloading the MICHELIN Guide again, only if the guide changed;
+#   by hand from the Actions tab (tick "refresh" to download the guide too).
+# The guide data is not kept in git: it comes from the live site, or from a fresh download.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: Download the MICHELIN Guide again before building
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Take the guide data from the live site
+        run: |
+          mkdir -p public/data
+          curl -sf --retry 3 -o public/data/restaurants.json https://lokma.guzelbirisim.com/data/restaurants.json \
+            && node -e "const d=require('./public/data/restaurants.json'); if (!(d.restaurants?.length > 1000)) process.exit(1)" \
+            || rm -f public/data/restaurants.json
+
+      - name: Download the guide again
+        id: guide
+        if: github.event_name == 'schedule' || inputs.refresh || hashFiles('public/data/restaurants.json') == ''
+        run: |
+          before=$(sha256sum public/data/restaurants.json 2>/dev/null | cut -d' ' -f1)
+          node scripts/fetch-data.mjs
+          after=$(sha256sum public/data/restaurants.json | cut -d' ' -f1)
+          if [ "$before" = "$after" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; else echo "changed=yes" >> "$GITHUB_OUTPUT"; fi
+
+      # A daily run with no change in the guide has nothing to deploy.
+      - name: Decide
+        id: go
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ steps.guide.outputs.changed }}" != "yes" ]; then
+            echo "The guide has not changed; nothing to deploy."
+            echo "deploy=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.go.outputs.deploy == 'yes'
+      - name: Install
+        if: steps.go.outputs.deploy == 'yes'
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        if: steps.go.outputs.deploy == 'yes'
+        run: pnpm build:cloudflare
+      - name: Deploy to Cloudflare
+        if: steps.go.outputs.deploy == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy

@@ -1,0 +1,11 @@
+node_modules
+.nuxt
+.output
+.data
+dist
+.shots
+.env
+.vercel
+.wrangler
+.env.production.local
+public/data/restaurants.json

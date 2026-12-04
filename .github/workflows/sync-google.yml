@@ -1,0 +1,31 @@
+# Reads the Google Maps lists that Lokma lists are linked to and sends their places to the site.
+# Google refuses these requests from Cloudflare, so they are made from here.
+# Runs every half hour; the site can also start it right away when someone imports a list.
+name: Sync Google Maps lists
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-google
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read Google and send the places to the site
+        env:
+          LOKMA_URL: https://lokma.guzelbirisim.com
+          LOKMA_ADMIN_KEY: ${{ secrets.LOKMA_ADMIN_KEY }}
+        run: node scripts/sync-google.mjs
