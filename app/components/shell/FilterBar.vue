@@ -46,6 +46,7 @@ const newCount = computed(() => atlas.all.value.filter(r => r.nw).length)
 const allOn = computed(() => enabled.value.length === DISTINCTIONS.length)
 
 function toggle(d: Distinction) {
+  haptic(6)
   // From "everything", a tap focuses on that distinction; after that, taps add or remove.
   if (allOn.value) enabled.value = [d]
   else if (enabled.value.includes(d)) enabled.value = enabled.value.length === 1 ? DISTINCTIONS.map(x => x.key) : enabled.value.filter(x => x !== d)

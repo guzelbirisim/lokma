@@ -1,3 +1,4 @@
+import { createSharedComposable } from '@vueuse/core'
 // What the pane shows. Three sections (the guide, lists, and the visitor's own things); on top of a section,
 // whatever is open: a restaurant, a place, a list, or the place form. Closing the top one goes back.
 
@@ -6,7 +7,7 @@ export type MeTab = 'saved' | 'visited' | 'lists'
 export type View = 'explore' | 'lists' | 'me' | 'restaurant' | 'place' | 'editor' | 'list'
 export type Snap = 'peek' | 'half' | 'full'
 
-export function useNav() {
+function useNavState() {
   const section = useState<Section>('navSection', () => 'explore')
   const meTab = useState<MeTab>('navMeTab', () => 'saved')
   const snap = useState<Snap>('navSnap', () => 'peek')
@@ -46,3 +47,7 @@ export function useNav() {
 
   return { section, meTab, snap, kismetOpen, view, go, back }
 }
+
+// One shared instance for the whole app: the heavy computed values (filtering 20,000 restaurants, list
+// filters, guide matching) run once, not once per component that uses them.
+export const useNav = createSharedComposable(useNavState)

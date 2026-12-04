@@ -13,7 +13,7 @@ const placesStorage = onCloudflare
 export default defineNuxtConfig({
   compatibilityDate: '2026-10-01',
   devtools: { enabled: false },
-  modules: ['@vueuse/nuxt', '@nuxt/icon'],
+  modules: ['@vueuse/nuxt', '@nuxt/icon', '@vite-pwa/nuxt'],
   ssr: false,
   css: ['maplibre-gl/dist/maplibre-gl.css', '~/assets/css/main.css'],
   icon: { serverBundle: 'local' },
@@ -32,6 +32,58 @@ export default defineNuxtConfig({
     githubDispatchToken: '',
     githubRepo: 'guzelbirisim/lokma',
   },
+  // Installable app: opens full screen from the home screen and keeps working on a weak connection.
+  pwa: {
+    registerType: 'autoUpdate',
+    manifest: {
+      name: 'lokma',
+      short_name: 'lokma',
+      description: 'MICHELIN Rehberi ve sevdiğin yerler, tek haritada.',
+      lang: 'tr',
+      theme_color: '#4a1f17',
+      background_color: '#4a1f17',
+      display: 'standalone',
+      orientation: 'portrait',
+      start_url: '/',
+      icons: [
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    workbox: {
+      navigateFallback: '/',
+      navigateFallbackDenylist: [/^\/api\//],
+      globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+      // The guide data is too big to precache; it is cached at runtime below.
+      globIgnores: ['**/data/**'],
+      runtimeCaching: [
+        {
+          // The guide: shown from the cache at once, refreshed in the background.
+          urlPattern: ({ url }) => url.pathname === '/data/restaurants.json',
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'guide-data', expiration: { maxEntries: 2 } },
+        },
+        {
+          urlPattern: ({ url }) => url.hostname === 'tiles.openfreemap.org',
+          handler: 'CacheFirst',
+          options: { cacheName: 'map-tiles', expiration: { maxEntries: 3000, maxAgeSeconds: 14 * 24 * 3600 } },
+        },
+        {
+          urlPattern: ({ url }) => url.hostname === 'prod-pics.guide.michelin.com',
+          handler: 'CacheFirst',
+          options: { cacheName: 'photos', expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 3600 } },
+        },
+        {
+          urlPattern: ({ url }) => url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'fonts', expiration: { maxEntries: 30, maxAgeSeconds: 365 * 24 * 3600 } },
+        },
+      ],
+    },
+    client: { installPrompt: false },
+    devOptions: { enabled: false },
+  },
   app: {
     head: {
       title: 'Lokma: the MICHELIN Guide on a map (unofficial)',
@@ -39,12 +91,16 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'description', content: 'Explore every restaurant in the MICHELIN Guide on one map. An unofficial fan project.' },
-        { name: 'theme-color', content: '#0e0c0b' },
+        { name: 'theme-color', content: '#4a1f17' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+        { name: 'apple-mobile-web-app-title', content: 'lokma' },
       ],
       link: [
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..700&family=Instrument+Sans:wght@400..700&display=swap' },
+        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400..700;1,400..700&family=Inconsolata:wght@400..700&family=Instrument+Sans:wght@400..700&display=swap' },
       ],
     },
   },

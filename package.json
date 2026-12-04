@@ -10,8 +10,10 @@
     "fetch-data": "node scripts/fetch-data.mjs",
     "typecheck": "nuxt typecheck",
     "postinstall": "nuxt prepare",
-    "build:cloudflare": "nuxt build --preset cloudflare-module",
-    "build:vercel": "nuxt build --preset vercel"
+    "build:cloudflare": "node scripts/pin-icons.mjs && nuxt build --preset cloudflare-module",
+    "build:vercel": "node scripts/pin-icons.mjs && nuxt build --preset vercel",
+    "prebuild": "node scripts/pin-icons.mjs",
+    "predev": "node scripts/pin-icons.mjs"
   },
   "dependencies": {
     "@iconify/utils": "^3.1.7",
@@ -21,7 +23,9 @@
     "@vueuse/nuxt": "^15.0.0",
     "gsap": "^3.15.0",
     "maplibre-gl": "^5.0.0",
+    "minisearch": "^7.2.0",
     "nuxt": "4.5.2",
+    "vaul-vue": "^0.4.1",
     "vue": "^3.5.0",
     "vue-router": "^5.0.0"
   },
@@ -31,6 +35,7 @@
     "@iconify-json/simple-icons": "^1.2.105",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.11",
+    "@vite-pwa/nuxt": "^2.0.5",
     "typescript": "^5.9.0",
     "vue-tsc": "^3.0.0",
     "wrangler": "^4.171.0"

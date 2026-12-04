@@ -1,5 +1,5 @@
 // English and Turkish text for the interface, plus Turkish names for the guide's cuisines, themes and countries.
-import { useLocalStorage } from '@vueuse/core'
+import { createSharedComposable, useLocalStorage } from '@vueuse/core'
 import type { Distinction } from './useAtlas'
 
 export type Lang = 'en' | 'tr'
@@ -645,7 +645,7 @@ const MOMENT: Record<Lang, Record<string, string[]>> = {
 const DICTS = { en, tr }
 export type TextKey = keyof typeof en
 
-export function useLocale() {
+function useLocaleState() {
   const lang = useLocalStorage<Lang>('atlas:lang', () => (navigator.language?.toLowerCase().startsWith('tr') ? 'tr' : 'en'))
   const atlas = useAtlas()
   const numberLocale = computed(() => (lang.value === 'tr' ? 'tr-TR' : 'en-GB'))
@@ -714,3 +714,7 @@ export function useLocale() {
 
   return { lang, t, num, fortune, fortuneFor, distinction, distinctionShort, price, cuisine, tag, country, km, date }
 }
+
+// One shared instance for the whole app: the heavy computed values (filtering 20,000 restaurants, list
+// filters, guide matching) run once, not once per component that uses them.
+export const useLocale = createSharedComposable(useLocaleState)

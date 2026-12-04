@@ -7,7 +7,7 @@ const loc = useLocale()
 const { t, num } = loc
 const pl = usePlaces()
 const f = pl.listFilter
-const locate = inject<() => Promise<void> | void>('locate')
+const locate = inject<() => Promise<boolean>>('locate')
 
 type Menu = 'near' | 'city' | 'cat' | 'rating' | 'sort' | null
 const open = ref<Menu>(null)
@@ -45,18 +45,20 @@ const SORTS: { key: ListSort, icon: string, label: string }[] = [
 const sortLabel = computed(() => t(SORTS.find(s => s.key === f.value.sort)!.label as 'sortNewest'))
 
 function toggleIn<T>(list: T[], v: T) {
+  haptic(6)
   return list.includes(v) ? list.filter(x => x !== v) : [...list, v]
 }
 async function setRadius(km: number) {
-  f.value.radius = km
   open.value = null
-  if (km && !atlas.userPos.value) await locate?.()
+  // A distance needs your location; without it the filter would do nothing, so it stays off.
+  if (km && !atlas.userPos.value && !(await locate?.())) return
+  f.value.radius = km
   if (km && f.value.sort !== 'nearest') f.value.sort = 'nearest'
 }
 async function setSort(s: ListSort) {
-  f.value.sort = s
   open.value = null
-  if (s === 'nearest' && !atlas.userPos.value) await locate?.()
+  if (s === 'nearest' && !atlas.userPos.value && !(await locate?.())) return
+  f.value.sort = s
 }
 
 // The active filters, as tokens that remove themselves.

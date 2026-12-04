@@ -23,15 +23,16 @@ useHead({
 })
 
 // Keep the map's focus clear of the pane (a column on desktop, a sheet on phones).
-const SHEET = { peek: 0.3, half: 0.55, full: 0.92 }
+// The sheet's visible height at each snap (see Pane.vue); full counts as half, since the map is hidden then anyway.
 const padding = computed(() => {
   if (!isMobile.value) return { left: 480, right: 0, top: 64, bottom: 0 }
-  const sheet = Math.round(windowHeight.value * SHEET[nav.snap.value === 'full' ? 'half' : nav.snap.value])
-  return { left: 0, right: 0, top: 110, bottom: sheet }
+  const sheet = nav.snap.value === 'peek' ? 262 : Math.round(windowHeight.value * 0.56)
+  return { left: 0, right: 0, top: 118, bottom: sheet }
 })
 
+/** Finds the visitor. Resolves to whether the browser shared a location. */
 async function locate() {
-  const ok = await mapRef.value?.locate()
+  const ok = !!(await mapRef.value?.locate())
   if (ok) {
     atlas.sort.value = 'near'
     toast.say(t('sortedByDistance'))
@@ -39,6 +40,7 @@ async function locate() {
     if (atlas.sort.value === 'near') atlas.sort.value = 'best'
     toast.say(t('noLocation'))
   }
+  return ok
 }
 provide('locate', locate)
 
@@ -68,8 +70,8 @@ async function onReady() {
   const tl = gsap.timeline({ onComplete: () => { atlas.ready.value = true } })
   tl.to('.loader', { autoAlpha: 0, duration: 0.7, delay: 1.1, ease: 'power2.inOut' })
   if (isMobile.value) {
-    tl.from('.pane', { yPercent: 40, autoAlpha: 0, duration: 0.9, ease: 'expo.out', clearProps: 'transform,opacity,visibility' }, '-=0.3')
-      .from(['.topbar', '.bottom-nav'], { y: (i: number) => (i ? 40 : -40), autoAlpha: 0, duration: 0.7, ease: 'expo.out', clearProps: 'transform,opacity,visibility' }, '<0.1')
+    // The drawer animates itself (vaul); only the bars come in.
+    tl.from(['.topbar', '.bottom-nav'], { y: (i: number) => (i ? 40 : -40), autoAlpha: 0, duration: 0.7, ease: 'expo.out', clearProps: 'transform,opacity,visibility' }, '-=0.3')
   } else {
     tl.from('.rail', { x: -40, autoAlpha: 0, duration: 0.8, ease: 'expo.out', clearProps: 'transform,opacity,visibility' }, '-=0.3')
       .from('.pane', { x: -30, autoAlpha: 0, duration: 0.9, ease: 'expo.out', clearProps: 'transform,opacity,visibility' }, '<0.1')
@@ -79,6 +81,8 @@ async function onReady() {
 </script>
 
 <template>
+  <!-- The app manifest (installable from the home screen) and the offline service worker. -->
+  <NuxtPwaManifest />
   <main class="app" :class="{ mobile: isMobile }">
     <AtlasMap ref="mapRef" :padding="padding" @ready="onReady" />
 

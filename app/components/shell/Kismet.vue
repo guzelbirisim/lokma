@@ -36,6 +36,7 @@ function crack() {
   if (stage.value !== 'closed') return
   pick.value = draw()
   stage.value = 'opening'
+  haptic([10, 40, 10, 40, 30])
   const tl = gsap.timeline({ onComplete: () => { stage.value = 'open' } })
   tl.to(`#${uid}`, { rotate: 7, duration: 0.07, yoyo: true, repeat: 7, ease: 'sine.inOut', transformOrigin: '50% 80%' })
     .set(`#${uid}`, { rotate: 0 })

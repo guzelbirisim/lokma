@@ -12,6 +12,7 @@ const emit = defineEmits<{ ready: [] }>()
 const atlas = useAtlas()
 const loc = useLocale()
 const pl = usePlaces()
+const nav = useNav()
 const el = ref<HTMLDivElement>()
 let map: maplibregl.Map | null = null
 let hoverPopup: maplibregl.Popup | null = null
@@ -354,6 +355,8 @@ onMounted(async () => {
     dragRotate: false,
   })
   map.touchZoomRotate.disableRotation()
+  // Development only: lets tests ask the map what it is drawing.
+  if (import.meta.dev) (window as unknown as { __lokmaMap: maplibregl.Map }).__lokmaMap = map
   map.setPadding(props.padding)
   map.on('style.load', styleLoaded)
 
@@ -376,6 +379,10 @@ onMounted(async () => {
   })
 
   map.on('moveend', syncBounds)
+  // On phones, moving the map yourself lowers the sheet out of the way.
+  map.on('dragstart', () => {
+    if (innerWidth <= 760 && nav.snap.value !== 'peek') nav.snap.value = 'peek'
+  })
 
   map.on('click', 'clusters', async (e: MapLayerMouseEvent) => {
     const f = e.features?.[0]

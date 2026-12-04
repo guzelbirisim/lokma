@@ -1,5 +1,6 @@
 // Shared state for the whole page: the restaurant data, the filters, what the map shows and what is selected.
-import { useLocalStorage } from '@vueuse/core'
+import { createSharedComposable, refDebounced, useLocalStorage } from '@vueuse/core'
+import MiniSearch from 'minisearch'
 
 export type Distinction = '3' | '2' | '1' | 'bib' | 'sel'
 export type Basemap = 'night' | 'day' | 'satellite'
@@ -92,9 +93,54 @@ export function formatKm(km: number | null) {
   return km < 1 ? `${Math.round(km * 1000)} m` : km < 20 ? `${km.toFixed(1)} km` : `${Math.round(km).toLocaleString('en')} km`
 }
 
-let searchIndex: string[] = []
+// Distinctions in both languages, so "izmir 2 yıldız" or "bib istanbul" find what they mean.
+const DISTINCTION_WORDS: Record<Distinction, string> = {
+  3: '3 yıldız üç yıldız three stars 3 stars',
+  2: '2 yıldız iki yıldız two stars 2 stars',
+  1: '1 yıldız bir yıldız one star 1 star',
+  bib: 'bib gourmand',
+  sel: 'seçkin selected',
+}
 
-export function useAtlas() {
+// Search: MiniSearch over names, places, cuisines (English and Turkish), chefs and addresses.
+// Built on the first search, not at load, so a visit without searching does not pay for it.
+interface SearchDoc { id: string, n: string, place: string, cu: string, ch: string, a: string, d: string }
+let searchDocs: SearchDoc[] = []
+let haystacks: string[] | null = null
+let mini: MiniSearch<SearchDoc> | null = null
+const scoreCache = new Map<string, Map<string, number>>()
+
+function searchScores(q: string) {
+  const key = fold(q.trim())
+  const cached = scoreCache.get(key)
+  if (cached) return cached
+  if (!mini) {
+    mini = new MiniSearch<SearchDoc>({
+      fields: ['n', 'place', 'cu', 'ch', 'a', 'd'],
+      processTerm: term => fold(term),
+      searchOptions: {
+        boost: { n: 4, ch: 2, place: 1.5 },
+        prefix: true,
+        fuzzy: term => (term.length > 3 ? 0.2 : false),
+        combineWith: 'AND',
+      },
+    })
+    mini.addAll(searchDocs)
+  }
+  const scores = new Map(mini.search(key).map(hit => [String(hit.id), hit.score]))
+  // Words run together in names ("RüstemPaşa") do not split into tokens, so plain substring matches count too.
+  haystacks ??= searchDocs.map(doc => fold(`${doc.n} ${doc.place} ${doc.cu} ${doc.ch} ${doc.a} ${doc.d}`))
+  const terms = key.split(/\s+/).filter(Boolean)
+  for (let i = 0; i < searchDocs.length; i++) {
+    const id = searchDocs[i]!.id
+    if (!scores.has(id) && terms.every(t => haystacks![i]!.includes(t))) scores.set(id, fold(searchDocs[i]!.n).includes(terms[0]!) ? 2 : 1)
+  }
+  if (scoreCache.size > 50) scoreCache.clear()
+  scoreCache.set(key, scores)
+  return scores
+}
+
+function useAtlasState() {
   const data = useState<Dataset | null>('data', () => null)
   const loading = useState('loading', () => true)
   const ready = useState('ready', () => false)
@@ -105,6 +151,8 @@ export function useAtlas() {
   const cuisine = useState<string>('cuisine', () => '')
   const tags = useState<string[]>('tags', () => [])
   const query = useState('query', () => '')
+  // The search runs a moment after typing stops, so phones do not search on every keystroke.
+  const searchQuery = refDebounced(query, 160)
   const sort = useState<SortMode>('sort', () => 'best')
   const listMode = useState<ListMode>('listMode', () => 'all')
   const selectedId = useState<string | null>('selected', () => null)
@@ -137,10 +185,18 @@ export function useAtlas() {
       try { trCountry[slug] = trRegions.of(code) ?? '' }
       catch { trCountry[slug] = '' }
     }
-    searchIndex = res.restaurants.map(r => fold([
-      r.n, r.c, r.r, res.countries[r.k] ?? '', trCountry[r.k] ?? '',
-      r.cu.join(' '), r.cu.map(c => trCuisine[c] ?? '').join(' '), r.ch ?? '', r.a,
-    ].join(' | ')))
+    searchDocs = res.restaurants.map(r => ({
+      id: r.id,
+      n: r.n,
+      place: [r.c, r.r, res.countries[r.k] ?? '', trCountry[r.k] ?? ''].join(' '),
+      cu: [...r.cu, ...r.cu.map(c => trCuisine[c] ?? '')].join(' '),
+      ch: r.ch ?? '',
+      a: r.a,
+      d: DISTINCTION_WORDS[r.d],
+    }))
+    mini = null
+    haystacks = null
+    scoreCache.clear()
     data.value = markRaw(res)
     loading.value = false
   }
@@ -183,7 +239,8 @@ export function useAtlas() {
   const filterPass = computed(() => {
     const list = all.value
     const price = new Set(prices.value)
-    const terms = fold(query.value.trim()).split(/\s+/).filter(Boolean)
+    const q = searchQuery.value.trim()
+    const hits = q ? searchScores(q) : null
     const out: Restaurant[] = []
     for (let i = 0; i < list.length; i++) {
       const r = list[i]!
@@ -194,7 +251,7 @@ export function useAtlas() {
       if (tags.value.length && !tags.value.every(t => r.t?.includes(t))) continue
       if (listMode.value === 'saved' && !saved.value.has(r.id)) continue
       if (listMode.value === 'visited' && !visited.value.has(r.id)) continue
-      if (terms.length && !terms.every(t => searchIndex[i]!.includes(t))) continue
+      if (hits && !hits.has(r.id)) continue
       out.push(r)
     }
     return out
@@ -220,16 +277,16 @@ export function useAtlas() {
     return w <= e ? r.lo >= w && r.lo <= e : r.lo >= w || r.lo <= e
   }
 
-  function sortList(list: Restaurant[], nameFirst = '') {
-    const terms = nameFirst ? fold(nameFirst).split(/\s+/) : []
-    const nameHit = (r: Restaurant) => (terms.length && terms.every(t => fold(r.n).includes(t)) ? 1 : 0)
+  function sortList(list: Restaurant[], q = '') {
+    // While searching, the best matches come first.
+    const scores = q ? searchScores(q) : null
     const near = sort.value === 'near' && userPos.value
     const dist = new Map<string, number>()
     if (near) for (const r of list) dist.set(r.id, distanceKm(userPos.value, r)!)
     return [...list].sort((a, b) => {
-      if (terms.length) {
-        const d = nameHit(b) - nameHit(a)
-        if (d) return d
+      if (scores) {
+        const d = (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0)
+        if (Math.abs(d) > 0.01) return d
       }
       if (near) return dist.get(a.id)! - dist.get(b.id)!
       if (sort.value === 'az') return a.n.localeCompare(b.n)
@@ -237,10 +294,12 @@ export function useAtlas() {
     })
   }
 
-  // Searching, or looking at a personal list, shows every match worldwide; otherwise the list follows the map.
-  const listsEverywhere = computed(() => !!query.value.trim() || listMode.value === 'saved' || listMode.value === 'visited')
+  // Any filter (beyond the defaults) is on.
+  const filtering = computed(() => enabled.value.length < 5 || onlyNew.value || extraFilterCount.value > 0)
+  // Searching, filtering, or a personal list shows every match worldwide; otherwise the list follows the map.
+  const listsEverywhere = computed(() => !!query.value.trim() || filtering.value || listMode.value === 'saved' || listMode.value === 'visited')
   const listed = computed(() => {
-    if (listsEverywhere.value) return sortList(filtered.value, query.value.trim())
+    if (listsEverywhere.value) return sortList(filtered.value, searchQuery.value.trim())
     return sortList(filtered.value.filter(inside))
   })
 
@@ -308,9 +367,13 @@ export function useAtlas() {
   return {
     data, loading, ready, load, hoverId, nearby, all, byId, indexOf, selected, selectedId, countries, cuisines, tagList,
     enabled, onlyNew, country, prices, cuisine, tags, query, sort, listMode, filtered, counts, listed, listsEverywhere,
-    viewBounds, userPos, filtersActive, extraFilterCount, flyRequest, select, flyToSet, flyToPoint, flyToPoints, surprise, resetFilters,
+    viewBounds, userPos, filtersActive, filtering, inside, extraFilterCount, flyRequest, select, flyToSet, flyToPoint, flyToPoints, surprise, resetFilters,
     savedIds, visitedIds, saved, visited, basemap,
     toggleSaved: (id: string) => toggleIn(savedIds, id),
     toggleVisited: (id: string) => toggleIn(visitedIds, id),
   }
 }
+
+// One shared instance for the whole app: the heavy computed values (filtering 20,000 restaurants, list
+// filters, guide matching) run once, not once per component that uses them.
+export const useAtlas = createSharedComposable(useAtlasState)

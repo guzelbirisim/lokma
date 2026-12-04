@@ -1,6 +1,7 @@
 // Map pins for starred and Bib Gourmand restaurants: a coloured disc with a Phosphor icon in it.
 // MapLibre needs bitmaps, so the icon's SVG from the Iconify set is drawn onto a canvas once.
-import { icons as ph } from '@iconify-json/ph'
+// Only the icons the pins use (scripts/pin-icons.mjs), not the whole Phosphor set.
+import ph from './pin-icons.json'
 import { getIconData, iconToHTML, iconToSVG } from '@iconify/utils'
 
 export interface PinImage { id: string, image: ImageData, pixelRatio: number }
@@ -13,7 +14,7 @@ const PINS = [
 ]
 
 function iconImage(name: string, color: string): Promise<HTMLImageElement> {
-  const data = getIconData(ph, name)
+  const data = getIconData(ph as Parameters<typeof getIconData>[0], name)
   if (!data) throw new Error(`Icon ph:${name} is missing`)
   const svg = iconToSVG(data, { height: 64, width: 64 })
   const html = iconToHTML(svg.body.replaceAll('currentColor', color), svg.attributes)

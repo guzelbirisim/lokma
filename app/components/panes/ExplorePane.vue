@@ -32,8 +32,14 @@ const rows = computed<Row[]>(() => {
 
 const summary = computed(() => {
   const n = num(atlas.listed.value.length)
-  return searching.value ? t('matches', { n }) : t('inView', { n })
+  return atlas.listsEverywhere.value ? t('matches', { n }) : t('inView', { n })
 })
+
+// When filters leave nothing in view, the map goes to the matches; when some are in view, it stays put.
+watchDebounced(() => [atlas.filtering.value, atlas.filtered.value] as const, ([on, list]) => {
+  if (!on || !list.length || list.some(atlas.inside)) return
+  atlas.flyToSet(list.slice(0, 2000))
+}, { debounce: 450 })
 
 const featured = computed(() => (searching.value ? null : pl.directory.value.find(l => l.pinned) ?? null))
 
@@ -142,7 +148,7 @@ function reroll() {
       </label>
     </div>
     <div class="jumps">
-      <button v-if="searching" @click="showAll"><Icon name="ph:map-trifold-bold" /> {{ t('showAll') }}</button>
+      <button v-if="atlas.listsEverywhere.value" @click="showAll"><Icon name="ph:map-trifold-bold" /> {{ t('showAll') }}</button>
       <template v-else>
         <button @click="map?.showTurkiye()"><Icon name="ph:map-pin-area-bold" /> {{ t('turkiye') }}</button>
         <button @click="map?.showWorld()"><Icon name="ph:globe-hemisphere-west-bold" /> {{ t('world') }}</button>

@@ -50,11 +50,16 @@ jobs:
           after=$(sha256sum public/data/restaurants.json | cut -d' ' -f1)
           if [ "$before" = "$after" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; else echo "changed=yes" >> "$GITHUB_OUTPUT"; fi
 
-      # A daily run with no change in the guide has nothing to deploy.
+      # Nothing to deploy on a daily run when the guide did not change, or before the Cloudflare token is set.
       - name: Decide
         id: go
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ steps.guide.outputs.changed }}" != "yes" ]; then
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::notice::Add the CLOUDFLARE_API_TOKEN repository secret to deploy from GitHub."
+            echo "deploy=no" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ] && [ "${{ steps.guide.outputs.changed }}" != "yes" ]; then
             echo "The guide has not changed; nothing to deploy."
             echo "deploy=no" >> "$GITHUB_OUTPUT"
           else

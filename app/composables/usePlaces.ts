@@ -1,7 +1,7 @@
 // Lists of places anyone can make and share, kept on the server.
 // No accounts: creating a list hands this browser an edit token. The edit link carries the token
 // (after #, so it never reaches a server) to edit from another device. The share link has no token.
-import { useLocalStorage } from '@vueuse/core'
+import { createSharedComposable, useLocalStorage } from '@vueuse/core'
 import { distanceKm, type Restaurant } from './useAtlas'
 
 export interface MyPlace {
@@ -115,7 +115,7 @@ function guideGrid(all: Restaurant[]) {
 
 const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-export function usePlaces() {
+function usePlacesState() {
   const directory = useState<ListSummary[]>('listDirectory', () => [])
   const activeList = useState<PlaceList | null>('activeList', () => null)
   const canEdit = useState('listCanEdit', () => false)
@@ -563,3 +563,7 @@ export function usePlaces() {
     selectPlace, startNew, startEdit, cancel, save, remove, exportFile, importFile, unlockAdmin, lockAdmin, geocode,
   }
 }
+
+// One shared instance for the whole app: the heavy computed values (filtering 20,000 restaurants, list
+// filters, guide matching) run once, not once per component that uses them.
+export const usePlaces = createSharedComposable(usePlacesState)

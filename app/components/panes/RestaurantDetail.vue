@@ -49,10 +49,10 @@ async function share() {
         </p>
 
         <div class="mine">
-          <button :class="{ on: isSaved }" :aria-pressed="isSaved" @click="atlas.toggleSaved(r.id)">
+          <button :class="{ on: isSaved }" :aria-pressed="isSaved" @click="atlas.toggleSaved(r.id); haptic()">
             <Icon :name="isSaved ? 'ph:bookmark-simple-fill' : 'ph:bookmark-simple-bold'" /> {{ isSaved ? t('savedState') : t('save') }}
           </button>
-          <button class="v" :class="{ on: isVisited }" :aria-pressed="isVisited" @click="atlas.toggleVisited(r.id)">
+          <button class="v" :class="{ on: isVisited }" :aria-pressed="isVisited" @click="atlas.toggleVisited(r.id); haptic()">
             <Icon :name="isVisited ? 'ph:check-circle-fill' : 'ph:check-circle-bold'" /> {{ isVisited ? t('beenHere') : t('markVisited') }}
           </button>
         </div>
